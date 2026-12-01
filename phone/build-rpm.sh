@@ -4,7 +4,7 @@
 # Sailfish has rpm 4.16, so the package is written in rpm v4 format with a gzip payload.
 set -eu
 cd "$(dirname "$0")"
-VERSION=0.1.0
+VERSION=0.2.0
 IRDB_REPO=UberGuidoZ/Flipper-IRDB
 IRDB_COMMIT=c33f37e6f75836b5d1894a95c04778d93bae51e7   # pinned: downloads use this commit, so paths stay valid
 
@@ -13,7 +13,7 @@ TOP=$OUT/rpm
 rm -rf "$TOP" && mkdir -p "$TOP/SOURCES"
 CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -ldflags="-s -w" -o "$TOP/SOURCES/toh-ird" ./cmd/toh-ird
 python3 app/make_icon.py "$TOP/SOURCES/icons" >/dev/null
-cp devkit-ir.yaml app/toh-ir.qml app/toh-ir.desktop app/io.github.lorenz_graf.TohIr.service "$TOP/SOURCES/"
+cp devkit-ir.yaml toh-ir-cover.yaml app/toh-ir.qml app/toh-ir.desktop app/io.github.lorenz_graf.TohIr.service "$TOP/SOURCES/"
 
 # database index: every .ir file of Flipper-IRDB (CC0) except the auto-converted folder
 INDEX="$OUT/irdb-index-$IRDB_COMMIT.json"

@@ -89,6 +89,19 @@ func (b *Bus) status() (byte, error) {
 	return 0, fmt.Errorf("the cover's board doesn't run the IR firmware (answer % x)", last)
 }
 
+// WaitReady waits up to timeout until the IR firmware answers. Borrowing the bus switches the cover's 5 V on, so
+// with "leave power on" off the RP2040 boots on every borrow.
+func (b *Bus) WaitReady(timeout time.Duration) error {
+	end := time.Now().Add(timeout)
+	for {
+		_, err := b.status()
+		if err == nil || time.Now().After(end) {
+			return err
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+}
+
 // Probe checks that the IR firmware answers.
 func (b *Bus) Probe() error {
 	_, err := b.status()

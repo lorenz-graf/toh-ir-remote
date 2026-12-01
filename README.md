@@ -3,7 +3,7 @@
 Universal IR remote for the Jolla Phone 2026: an IR transmitter and receiver on a TOH ("The Other Half") back cover, and the **IR Remote** app with remotes from a public database, universal remotes and learning from an original remote.
 
 > [!WARNING]
-> **Working prototype.** It runs on the [TOH DevKit](https://github.com/lorenz-graf/toh-devkit) breadboard cover, not on a cover of its own yet. Tested with one unit: it turned on a Grundig TV and a NexiGo Aurora Pro projector, and recording a button from a remote worked. Range isn't measured yet (expected to be short, see Hardware). Use at your own risk.
+> **Working prototype.** It runs on the [TOH DevKit](https://github.com/lorenz-graf/toh-devkit) breadboard cover, not on a cover of its own yet. Tested with one unit: it turned on a Grundig TV and a NexiGo Aurora Pro projector, and recording a button from a remote worked. With the transistor-driven LED a TV reacted from about 10 m. Use at your own risk.
 
 ## What it does
 
@@ -20,13 +20,14 @@ On the TOH DevKit's breadboard, with its RP2040-Zero (pin numbers as printed on 
 | Module | Pin | Zero |
 |---|---|---|
 | IR receiver (38 kHz, 1838-type module) | OUT | 14 |
-| | VCC | 28 |
+| | VCC | 27 |
 | | GND | GND |
 | IR transmitter (LED module) | DAT | 7 |
 | | VCC | 3V3 |
 | | GND | GND |
 
-- **Never power the receiver from 5V.** These receiver modules pull their output up to their own supply, and the RP2040's pins only take 3.3 V. Since firmware 0.4 its VCC comes from pin 28 (3.3 V), which the firmware switches on only while learning, so the module's signal LED doesn't blink at every remote in the room
+- **Never power the receiver from 5V.** These receiver modules pull their output up to their own supply, and the RP2040's pins only take 3.3 V. Its VCC comes from pin 27 (3.3 V; pin 28 in firmware 0.4), which the firmware switches on only while learning, so the module's signal LED doesn't blink at every remote in the room
+- **CHIP mode** (firmware 0.5): also wire **pin 28 → 26** and **pin 29 → 15**. The Zero's second I²C block then answers at 0x50 like the memory chip of a real cover, and with the DevKit's ID jumper on **CHIP (10 kΩ)** the phone reads it and recognises the cover as "TOH IR Remote" (vendor 0x0000 = development, product 0x0002). In DEV mode (6.2 kΩ) the extra wires do no harm
 - The DevKit firmware uses pin 14 for an LED (and holds it low), so remove that LED; the IR firmware doesn't use it
 - The transmitter module drives its LED straight from the pin (no transistor): only ~0.5–2 m. With the IR LED switched by an S8050 from 5 V (22 Ω, ~140 mA pulses; diagram `renders/ir-driver-wiring.png`) a TV reacted from about 10 m
 
@@ -46,6 +47,7 @@ Arduino sketch for the RP2040-Zero (core: Earle Philhower `rp2040:rp2040`, libra
 
 - **IR registers** (map at the top of `ir-fw.ino`): send buffer (durations as 16-bit microseconds, mark first) + carrier frequency, learn command, buffer for the recorded frame, checksums for both directions
 - **Fix for the DevKit's I²C lock-up:** a pending TX abort is cleared before answering a read. While the abort flag is set, the RP2040's TX FIFO discards writes, so the answer got lost and the chip held SCL low until a reset
+- **Memory-chip image at 0x50** (CHIP mode, since 0.5): the header and payload the phone reads on attach (name, serial, vendor, websites, "leave power on" = **false**), generated into `toh_image.h` by `scripts/make_toh_image.py`. Because power isn't left on, the phone switches the cover's 5 V off after detecting it, and the RP2040 runs only while the app is open (see Phone package)
 - **USB serial console** (115200) for debugging: prints every received frame; `t` sends a test code, `s` repeats the last received frame, `l` lets the receiver listen while sending (to check what goes out), `r` keeps the receiver on to watch every frame
 
 Build:
@@ -54,16 +56,17 @@ Build:
 arduino-cli compile --fqbn rp2040:rp2040:waveshare_rp2040_zero --output-dir ../build/fw ir-fw
 ```
 
-Flash: hold **BOOT** while plugging the Zero into the PC, copy `build/fw/ir-fw.ino.uf2` onto the RPI-RP2 drive. With the IR firmware running and the cover on the phone, `toh-i2c 0x42 w 0xf0 0xb0` (from the DevKit package) also puts the Zero into flash mode, if it's connected to the PC by USB.
+Flash: hold **BOOT** while plugging the Zero into the PC, copy `build/fw/ir-fw.ino.uf2` onto the RPI-RP2 drive. With the IR firmware running and the cover on the phone, `toh-i2c 0x42 w 0xf0 0xb0` (from the DevKit package) also puts the Zero into flash mode, if it's connected to the PC by USB (in CHIP mode only while the cover is powered, e.g. with the IR Remote app open).
 
 ## Phone package (`phone/`)
 
-`./build-rpm.sh` builds `build/toh-ir-<version>-<release>.aarch64.rpm` (needs Go, Python 3 + Pillow, `rpmbuild`, and the GitHub CLI `gh` for the database index). It needs the `toh-devkit` package installed. Contents:
+`./build-rpm.sh` builds `build/toh-ir-<version>-<release>.aarch64.rpm` (needs Go, Python 3 + Pillow, `rpmbuild`, and the GitHub CLI `gh` for the database index). Contents:
 
 - **IR Remote** app (pure QML, `app/toh-ir.qml`)
 - **toh-ird** (Go): session D-Bus service `io.github.lorenz_graf.TohIr`, started on demand, exits when idle. It encodes protocols, sends, learns, and keeps your remotes as Flipper `.ir` files in `~/.local/share/toh-ir/remotes/` (TOH IR's own data in `#@` comment lines). The method list is at the top of `cmd/toh-ird/main.go`. Also a command line for testing: `toh-ird probe`, `toh-ird code <protocol> <address> <command>` (hex), `toh-ird send <file.ir> <name>`, `toh-ird learn`
 - **Database index:** the list of Flipper-IRDB files at a pinned commit; files are downloaded from that commit when you add a remote
-- **symbiosis config** `devkit-ir.yaml`, installed next to the DevKit's `devkit.yaml` in `/usr/share/tohd-1/tohs/0000/0000/`. symbiosis merges the access lists of all YAML files in that folder, so this file only allows `toh-ird` on the bus
+- **Power only while the app is open:** while it's in the foreground, the app calls `Hold()` every 3 s, and `toh-ird` keeps the TOH bus borrowed, which keeps the cover's 5 V on. About 10 s after you leave the app (or the screen locks) it returns the bus and the phone switches the cover off. While the app is open, no other program can use the bus (e.g. `toh-i2c`)
+- **symbiosis configs:** `toh-ir-cover.yaml` → `/usr/share/tohd-1/tohs/0000/0002/toh-ir.yaml` for CHIP mode (allows `toh-ird` and `toh-i2c`, addresses 0x42 and 0x50), and `devkit-ir.yaml` → `/usr/share/tohd-1/tohs/0000/0000/` for DEV mode, next to the DevKit's own `devkit.yaml`. symbiosis merges the YAML files in a folder, so the DEV-mode file only adds `toh-ird`; DEV mode therefore needs the `toh-devkit` package installed (it lists 0x42)
 
 Install: tap the RPM in the file manager, then take the cover off and put it back on (symbiosis reads the cover's config on attach). Uninstall: `devel-su pkcon remove toh-ir`.
 

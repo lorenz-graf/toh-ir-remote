@@ -20,6 +20,8 @@
 //	Keep(s id, s name, i n)               keeps only the n-th signal of that button ("it worked")
 //	Learn(s id, s name)                   waits for a remote and stores the signal under that name (async)
 //	Cancel()                              stops sending / learning
+//	Hold()                                keeps the cover powered for 10 s (the app calls it every 3 s while it's in
+//	                                      the foreground and once more when it leaves)
 //	State() -> s                          {busy,progress,result,error,seq}; seq counts finished operations
 //
 // CLI for testing (same binary, so it may borrow the bus too):
@@ -29,6 +31,7 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"math/rand"
@@ -55,6 +58,7 @@ const (
 	busName   = "io.github.lorenz_graf.TohIr"
 	objPath   = "/io/github/lorenz_graf/TohIr"
 	idleFor   = 5 * time.Minute
+	holdFor   = 10 * time.Second // power stays on this long after the app's last Hold
 	indexPath = "/usr/share/toh-ir/irdb-index.json"
 	// Flipper's universal remotes are GPL-3.0: downloaded by the user's request, not shipped.
 	universalURL = "https://raw.githubusercontent.com/flipperdevices/flipperzero-firmware/0c87c9e2df068848dff786f2851dd360e24a75f9/applications/main/infrared/resources/infrared/assets/"
@@ -266,11 +270,102 @@ type state struct {
 }
 
 type service struct {
-	sys    *dbus.Conn
-	mu     sync.Mutex
-	last   time.Time
-	st     state
-	cancel chan struct{}
+	sys       *dbus.Conn
+	mu        sync.Mutex
+	last      time.Time
+	st        state
+	cancel    chan struct{}
+	holdUntil time.Time // guarded by mu
+
+	// The borrowed bus. Borrowing switches the cover's 5 V on, returning it switches it off again (the cover's
+	// payload says "leave power on: false"). It stays borrowed between operations only while the app holds it.
+	busMu sync.Mutex // one user of the cover at a time; guards bus
+	bus   *cover.Bus
+}
+
+var errNotAttached = errors.New("cover not attached")
+
+// Hold keeps the cover powered for holdFor and borrows the bus now, so the RP2040 has booted by the first press.
+func (s *service) Hold() *dbus.Error {
+	s.mu.Lock()
+	s.holdUntil = time.Now().Add(holdFor)
+	s.last = time.Now()
+	s.mu.Unlock()
+	go func() {
+		if s.busMu.TryLock() { // else an operation runs and has the bus anyway
+			s.openBus() // error = no cover: the next Hold tries again
+			s.busMu.Unlock()
+		}
+	}()
+	return nil
+}
+
+func (s *service) held() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return time.Now().Before(s.holdUntil)
+}
+
+// openBus borrows the bus unless it is already borrowed, and waits for the firmware. Caller holds busMu.
+func (s *service) openBus() (*cover.Bus, error) {
+	if s.bus == nil {
+		b, err := cover.Open(s.sys)
+		if err != nil {
+			return nil, errNotAttached
+		}
+		b.WaitReady(2 * time.Second) // if it never answers, the operation itself reports why
+		s.bus = b
+	}
+	return s.bus, nil
+}
+
+// closeBus returns the bus (switches the cover's power off). Caller holds busMu.
+func (s *service) closeBus() {
+	if s.bus != nil {
+		s.bus.Close()
+		s.bus = nil
+	}
+}
+
+// withBus runs fn on the cover. Afterwards the bus is returned unless the app holds it; after an error it is
+// returned anyway, so the next call borrows it fresh (e.g. after the cover was taken off and put back).
+func (s *service) withBus(fn func(*cover.Bus) error) error {
+	s.busMu.Lock()
+	defer s.busMu.Unlock()
+	b, err := s.openBus()
+	if err != nil {
+		return err
+	}
+	err = fn(b)
+	if (err != nil && err != cover.ErrCancelled) || !s.held() {
+		s.closeBus()
+	}
+	return err
+}
+
+// releaseLoop returns the bus once the hold has run out, and at once when the cover is taken off.
+func (s *service) releaseLoop() {
+	s.sys.AddMatchSignal(dbus.WithMatchObjectPath("/org/sailfishos/tohd1"),
+		dbus.WithMatchInterface("org.freedesktop.DBus.ObjectManager"), dbus.WithMatchMember("InterfacesRemoved"))
+	removed := make(chan *dbus.Signal, 8)
+	s.sys.Signal(removed)
+	tick := time.NewTicker(time.Second)
+	for {
+		select {
+		case sig := <-removed:
+			if sig.Name != "org.freedesktop.DBus.ObjectManager.InterfacesRemoved" {
+				continue
+			}
+			s.busMu.Lock() // waits for a running operation, which fails anyway without the cover
+			s.closeBus()
+			s.busMu.Unlock()
+		case <-tick.C:
+			if !s.held() && s.busMu.TryLock() {
+				s.closeBus()
+				s.busMu.Unlock()
+			}
+		}
+	}
 }
 
 func fail(err error) *dbus.Error {
@@ -296,12 +391,11 @@ func (s *service) Probe() (string, *dbus.Error) {
 	if busy {
 		return "", nil
 	}
-	b, err := cover.Open(s.sys)
-	if err != nil {
+	err := s.withBus(func(b *cover.Bus) error { return b.Probe() })
+	if err == errNotAttached {
 		return "Cover not attached (or no TOH IR config)", nil
 	}
-	defer b.Close()
-	if err := b.Probe(); err != nil {
+	if err != nil {
 		return err.Error(), nil
 	}
 	return "", nil
@@ -663,43 +757,45 @@ func (s *service) pressSigs(name string, sigs []irfile.Signal) *dbus.Error {
 		return fail(fmt.Errorf("busy"))
 	}
 	go func() {
-		b, err := cover.Open(s.sys)
-		if err != nil {
-			s.finish("", fmt.Errorf("cover not attached"))
-			return
-		}
-		defer b.Close()
 		sent := 0
+		stopped := false
 		var lastErr error
-		for i, sg := range sigs {
-			select {
-			case <-cancel:
-				s.finish(fmt.Sprintf("stopped after %d of %d", sent, len(sigs)), nil)
-				return
-			default:
+		err := s.withBus(func(b *cover.Bus) error {
+			for i, sg := range sigs {
+				select {
+				case <-cancel:
+					stopped = true
+					return nil
+				default:
+				}
+				if len(sigs) > 1 {
+					s.progress(fmt.Sprintf("%d / %d", i+1, len(sigs)))
+				}
+				sig, err := signalFor(sg)
+				if err != nil {
+					lastErr = err
+					continue
+				}
+				if err := b.Send(sig.Freq, sig.Durations); err != nil {
+					return err
+				}
+				sent++
+				if len(sigs) > 1 {
+					time.Sleep(60 * time.Millisecond)
+				}
 			}
-			if len(sigs) > 1 {
-				s.progress(fmt.Sprintf("%d / %d", i+1, len(sigs)))
-			}
-			sig, err := signalFor(sg)
-			if err != nil {
-				lastErr = err
-				continue
-			}
-			if err := b.Send(sig.Freq, sig.Durations); err != nil {
-				s.finish("", err)
-				return
-			}
-			sent++
-			if len(sigs) > 1 {
-				time.Sleep(60 * time.Millisecond)
-			}
-		}
-		if sent == 0 && lastErr != nil {
+			return nil
+		})
+		switch {
+		case err != nil:
+			s.finish("", err)
+		case stopped:
+			s.finish(fmt.Sprintf("stopped after %d of %d", sent, len(sigs)), nil)
+		case sent == 0 && lastErr != nil:
 			s.finish("", lastErr)
-			return
+		default:
+			s.finish(fmt.Sprintf("sent %s", name), nil)
 		}
-		s.finish(fmt.Sprintf("sent %s", name), nil)
 	}()
 	return nil
 }
@@ -717,13 +813,12 @@ func (s *service) Learn(id, name string) *dbus.Error {
 		return fail(fmt.Errorf("busy"))
 	}
 	go func() {
-		b, err := cover.Open(s.sys)
-		if err != nil {
-			s.finish("", fmt.Errorf("cover not attached"))
-			return
-		}
-		d, err := b.Learn(30*time.Second, cancel)
-		b.Close()
+		var d []uint32
+		err := s.withBus(func(b *cover.Bus) error {
+			var err error
+			d, err = b.Learn(30*time.Second, cancel)
+			return err
+		})
 		if err == cover.ErrCancelled {
 			s.finish("cancelled", nil)
 			return
@@ -776,6 +871,7 @@ func cli(sys *dbus.Conn, args []string) error {
 		return err
 	}
 	defer b.Close()
+	b.WaitReady(2 * time.Second) // borrowing may have just powered the cover on
 	switch args[0] {
 	case "probe":
 		return b.Probe()
@@ -863,6 +959,7 @@ func main() {
 		fmt.Fprintln(os.Stderr, "name already taken or error:", err)
 		os.Exit(1)
 	}
+	go s.releaseLoop()
 	for range time.Tick(30 * time.Second) {
 		s.mu.Lock()
 		idle := time.Since(s.last) > idleFor && s.st.Busy == ""

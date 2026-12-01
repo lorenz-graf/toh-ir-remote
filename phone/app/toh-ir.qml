@@ -39,6 +39,17 @@ ApplicationWindow {
         call("Probe", [], function(r) { app.coverError = r })
     }
 
+    // Keep the cover powered while the app is in the foreground: toh-ird keeps the bus borrowed until 10 s after
+    // the last Hold, so the RP2040 has booted before the first press, and the power goes off soon after leaving.
+    Timer {
+        interval: 3000
+        repeat: true
+        triggeredOnStart: true
+        running: Qt.application.state === Qt.ApplicationActive
+        onTriggered: app.call("Hold", [], null, function() {})
+        onRunningChanged: if (!running) app.call("Hold", [], null, function() {})   // 10 s grace from leaving
+    }
+
     // ---------------- short messages at the bottom ----------------
     function toast(text) { toastLabel.text = text; toastBox.opacity = 1; toastTimer.restart() }
     Rectangle {
