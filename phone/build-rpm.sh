@@ -4,7 +4,7 @@
 # Sailfish has rpm 4.16, so the package is written in rpm v4 format with a gzip payload.
 set -eu
 cd "$(dirname "$0")"
-VERSION=0.2.0
+VERSION=0.3.0
 IRDB_REPO=UberGuidoZ/Flipper-IRDB
 IRDB_COMMIT=c33f37e6f75836b5d1894a95c04778d93bae51e7   # pinned: downloads use this commit, so paths stay valid
 

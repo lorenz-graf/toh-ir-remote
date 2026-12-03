@@ -7,7 +7,7 @@
 
 Name:       toh-ir
 Version:    %{tir_version}
-Release:    2
+Release:    1
 Summary:    IR Remote: universal remote for the TOH IR cover
 License:    BSD-3-Clause
 Requires:   symbiosis
@@ -18,7 +18,7 @@ Requires:   nemo-qml-plugin-dbus-qt5
 Phone side of the TOH IR cover (prototype on the TOH DevKit):
 - IR Remote app: remotes from the Flipper-IRDB database, universal remotes, learning buttons from a remote
 - toh-ird: session D-Bus service io.github.lorenz_graf.TohIr (started on demand)
-- symbiosis configs: toh-ird on the DevKit's bus (DEV mode) and on the IR cover (CHIP mode, 0000/0002)
+- symbiosis configs: toh-ird on the DevKit's bus (DEV mode) and on the IR cover (CHIP mode, 0002/0002; 0000/0002 for firmware 0.5)
 
 %prep
 
@@ -28,6 +28,8 @@ Phone side of the TOH IR cover (prototype on the TOH DevKit):
 S=%{_sourcedir}
 install -D -m 0755 $S/toh-ird %{buildroot}/usr/libexec/toh-ir/toh-ird
 install -D -m 0644 $S/devkit-ir.yaml %{buildroot}/usr/share/tohd-1/tohs/0000/0000/devkit-ir.yaml
+install -D -m 0644 $S/toh-ir-cover.yaml %{buildroot}/usr/share/tohd-1/tohs/0002/0002/toh-ir.yaml
+# Firmware 0.5 and older identify as 0000/0002 (the shared development ID): keep working until updated
 install -D -m 0644 $S/toh-ir-cover.yaml %{buildroot}/usr/share/tohd-1/tohs/0000/0002/toh-ir.yaml
 install -D -m 0644 $S/io.github.lorenz_graf.TohIr.service %{buildroot}/usr/share/dbus-1/services/io.github.lorenz_graf.TohIr.service
 install -D -m 0644 $S/toh-ir.qml %{buildroot}/usr/share/toh-ir/qml/toh-ir.qml
@@ -56,6 +58,9 @@ fi
 /usr/share/tohd-1/tohs/0000/0000/devkit-ir.yaml
 %dir /usr/share/tohd-1/tohs/0000/0002
 /usr/share/tohd-1/tohs/0000/0002/toh-ir.yaml
+%dir /usr/share/tohd-1/tohs/0002
+%dir /usr/share/tohd-1/tohs/0002/0002
+/usr/share/tohd-1/tohs/0002/0002/toh-ir.yaml
 /usr/share/dbus-1/services/io.github.lorenz_graf.TohIr.service
 %dir /usr/share/toh-ir
 %dir /usr/share/toh-ir/qml

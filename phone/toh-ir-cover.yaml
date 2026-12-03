@@ -1,5 +1,6 @@
-# TOH IR Remote cover, CHIP mode (10 kOhm ID + memory-chip image at 0x50 -> vendor/product 0000/0002).
-# Installed by the toh-ir RPM to /usr/share/tohd-1/tohs/0000/0002/toh-ir.yaml (symbiosis reads it when the cover
+# TOH IR Remote cover, CHIP mode (10 kOhm ID + memory-chip image at 0x50 -> vendor/product 0002/0002;
+# firmware 0.5 and older: 0000/0002).
+# Installed by the toh-ir RPM to /usr/share/tohd-1/tohs/0002/0002/toh-ir.yaml and tohs/0000/0002/ (symbiosis reads it when the cover
 # is attached). Format: github.com/sailfishos/symbiosis doc/configuration.md
 access:
   i2c-dev:

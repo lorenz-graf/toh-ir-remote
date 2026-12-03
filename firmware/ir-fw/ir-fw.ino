@@ -1,10 +1,11 @@
-// TOH IR firmware v0.5 (RP2040-Zero): the TOH DevKit firmware (I2C target 0x42, DevKit registers kept, so the DevKit
+// TOH IR firmware v0.6 (RP2040-Zero): the TOH DevKit firmware (I2C target 0x42, DevKit registers kept, so the DevKit
 // app keeps working) plus IR send/learn over I2C for the TOH IR app, and a USB serial console for debugging.
 // Board: Waveshare RP2040-Zero, Arduino core "Raspberry Pi Pico/RP2040" by Earle Philhower (rp2040:rp2040).
 //
 // Wiring (pin numbers as printed on the Zero):
 //   I2C from the breakout: SDA -> 26, SCL -> 15.
 //   v0.5: also pin 28 -> 26 and pin 29 -> 15 (second I2C block, answers 0x50 with the memory-chip image).
+//   v0.6: memory-chip image with the assigned vendor ID 0x0002 (was 0x0000, the shared development ID).
 //   IR receiver module:    OUT -> 14, VCC -> 27,  GND -> GND   (output is low while it sees a 38 kHz burst)
 //                          v0.4: 28 (27 since v0.5) powers the receiver only while learning (or in loopback / monitor mode), so the
 //                          module's signal LED stays dark and it draws nothing the rest of the time.
@@ -51,7 +52,7 @@ const uint8_t CHIP_ADDR = 0x50, PIN_CHIP_SDA = 28, PIN_CHIP_SCL = 29;
 const uint8_t PIN_IR_RX = 14, PIN_IR_TX = 7, PIN_IR_PWR = 27;
 #define I2C_HW i2c1
 #define I2C_CHIP i2c0
-const uint8_t VER_MAJOR = 0, VER_MINOR = 5, IR_VER = 1;
+const uint8_t VER_MAJOR = 0, VER_MINOR = 6, IR_VER = 1;
 const uint8_t REG_UPTIME = 0x06, REG_LED = 0x10, REG_BOOT = 0xF0, BOOT_MAGIC = 0xB0;
 const uint8_t REG_IR = 0x20, REG_STATUS = 0x23, REG_CMD = 0x24, REG_CARRIER = 0x25, REG_TXCOUNT = 0x26,
               REG_RXCOUNT = 0x28, REG_RXSUM = 0x2A, REG_TXSUM = 0x2C, REG_TXLEN = 0x2E, REG_TXPORT = 0x30,

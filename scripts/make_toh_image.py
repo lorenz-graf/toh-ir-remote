@@ -12,7 +12,7 @@ import struct
 import zlib
 from pathlib import Path
 
-VENDOR_ID = 0x0000   # reserved for TOH development
+VENDOR_ID = 0x0002   # Lorenz Graf (assigned in the JP2601-TOH docs)
 PRODUCT_ID = 0x0002  # 0x0001 is planned for the DevKit's own CHIP mode
 PAYLOAD = {
     "SC": 0,
