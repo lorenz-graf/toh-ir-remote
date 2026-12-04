@@ -22,12 +22,13 @@
 import os, math, Part, MeshPart, Mesh, FreeCAD as App
 REPO = os.path.dirname(os.getcwd()); OUT = os.path.join(REPO, "model"); os.makedirs(os.path.join(OUT, "step"), exist_ok=True)   # STLs; STEPs in step/
 GEN = os.path.join(REPO, "..", "toh-devkit", "model", "enclosed-wide-bump")
-P = lambda u, v, z: App.Vector(-37.0 + u, -78.8 + v, z)
+import sys; sys.path.insert(0, os.path.join(REPO, "..", "toh-devkit", "scripts"))
+import wide_bump as W                                    # shared wide-bump shape and constants (+ ctohm_base)
+P, FACE = W.P, W.FACE
 
-V1, ROOF, BUMP_IN = 151.35, -6.2, -1.8                   # generic bump: top edge, roof, inner face (= phone's back)
-U_MIN, U_MAX, V0, R_OUT = 5.7, 68.3, 116.25, 3.0          # generic roof outline (make_wide_bump.py)
-BOTTOM_V, FACE = -0.15, -3.0                             # cover's outside face reaches the phone's bottom edge here
-FLASH_U, FLASH_V, FLASH_R, CONE = 44.6, 134.0, 3.0, math.radians(25)
+V1, ROOF, BUMP_IN = W.V1, W.ROOF, W.BUMP_IN               # generic bump: top edge, roof, inner face (= phone's back)
+BOTTOM_V = -0.15                                         # cover's outside face reaches the phone's bottom edge here
+FLASH_U, FLASH_V, FLASH_R, CONE = W.FLASH_U, W.FLASH_V, W.FLASH_R, W.CONE
 WINS = ((59.1, 125.4, 7.1), (59.1, 142.2, 7.1))          # generic camera windows: circles (u, v, r), checked below
 WIN_FLARE = math.radians(65)
 LED_U, LED_Z, LED_L = 33.6, BUMP_IN - 2.9, 8.6        # axis; rim (r 2.9) on the phone's back
@@ -74,20 +75,9 @@ cover = cover.cut([led_solid(LED_BACK, NOTCH_CLEAR), rec_profile(NOTCH_CLEAR, RE
 assert cover.isValid() and len(cover.Solids) == 1, (cover.isValid(), len(cover.Solids))
 print("CHECK LED tip / receiver front at v %.2f (bump front %.2f); cover left under the notches: LED %.2f, receiver %.2f" % (
     REC_FRONT, V1, -1.6 - (LED_Z + LED_R + NOTCH_CLEAR), -1.6 - (REC_Z0 + NOTCH_CLEAR)))
-def outline(z):
-    u0, u1, v0, v1, r = U_MIN, U_MAX, V0, V1, R_OUT
-    e = [Part.LineSegment(P(u0 + r, v0, z), P(u1 - r, v0, z)),
-         Part.ArcOfCircle(Part.Circle(P(u1 - r, v0 + r, z), App.Vector(0, 0, 1), r), -math.pi / 2, 0),
-         Part.LineSegment(P(u1, v0 + r, z), P(u1, v1 - r, z)),
-         Part.ArcOfCircle(Part.Circle(P(u1 - r, v1 - r, z), App.Vector(0, 0, 1), r), 0, math.pi / 2),
-         Part.LineSegment(P(u1 - r, v1, z), P(u0 + r, v1, z)),
-         Part.ArcOfCircle(Part.Circle(P(u0 + r, v1 - r, z), App.Vector(0, 0, 1), r), math.pi / 2, math.pi),
-         Part.LineSegment(P(u0, v1 - r, z), P(u0, v0 + r, z)),
-         Part.ArcOfCircle(Part.Circle(P(u0 + r, v0 + r, z), App.Vector(0, 0, 1), r), math.pi, 3 * math.pi / 2)]
-    return Part.Wire(Part.Shape(e).Edges)
 # raised roof: a slab on the generic roof (reaching into it past its 0.3 edge rounding), openings flared out
 SEAM = ROOF + 0.35
-slab = round_top(Part.Face(outline(SEAM)).extrude(App.Vector(0, 0, ROOF_T - SEAM)), ROOF_T, 0.3)
+slab = round_top(Part.Face(W.outline(0, SEAM)).extrude(App.Vector(0, 0, ROOF_T - SEAM)), ROOF_T, 0.3)
 wins = [w for w in gen.slice(App.Vector(0, 0, 1), ROOF + 0.05) if w.BoundBox.XMin > -37 + 50 and w.BoundBox.XLength < 20]
 assert len(wins) == 2 and all(any(abs(w.BoundBox.Center.x + 37 - u) < 0.01 and abs(w.BoundBox.Center.y + 78.8 - v) < 0.01 and
            abs(max((p - w.BoundBox.Center).Length for p in w.discretize(90)) - r) < 0.005 for u, v, r in WINS) for w in wins), "windows moved"
