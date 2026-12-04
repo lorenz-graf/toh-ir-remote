@@ -36,10 +36,10 @@ On the TOH DevKit's breadboard, with its RP2040-Zero (pin numbers as printed on 
 Three printed parts, all in `model/` (STEP files in `model/step/`):
 
 - **`ir-cover.stl`:** cTOH-M back cover (one rib on each long side's inner wall removed: it didn't fit the phone) with a wide camera cutout, a 6.5 mm cable channel from the contact board up to the bump and two shallow notches where the LED and receiver run over it (print outside face down)
-- **`ir-bump.stl`:** a wide camera bump with a compartment on the phone side for a flat RP2040-Zero (USB-C and buttons desoldered, about 2 mm). The 5 mm IR LED (on the phone's back, through the lid) and the receiver (lying flat on the lid) stick out 2.5 mm towards the phone's top edge; a small cap (1.4 mm) covers them. A low ridge (0.7 mm) across the bump below the cameras makes the phone lying on its back rest on the cover's bottom edge and the ridge, with the cap just clear of the table, so it shouldn't rock. Print the cap side down, with supports from the build plate
+- **`ir-bump.stl`** ([render](renders/ir-bump.png)): a wide camera bump, 4.6 mm above the cover, with a compartment on the phone side (40.6 × 32.7 mm, 4.2 mm high above the lid) for the RP2040-Zero (24 × 18 × 3 mm). The 5 mm IR LED (on the phone's back, through the lid) and the receiver (lying flat on the lid) stick out 2.5 mm towards the phone's top edge. The roof is flat, so the phone lying on its back rests on the cover's bottom edge and the roof's lower edge and shouldn't rock. The camera windows and the flash opening widen towards the outside at 65°, so they shouldn't cut off more of the view than the standard bump. Print roof down; the widened edges overhang steeply and may print a bit rough
 - **`ir-lid.stl`:** snaps in to close the compartment, with a cutout for the LED (print flat)
 
-`scripts/make_ir_bump.py` builds all three on top of the generic wide-bump parts from the [TOH DevKit](https://github.com/lorenz-graf/toh-devkit) (`model/wide-bump/`).
+`scripts/make_ir_bump.py` builds all three on top of the generic wide-bump parts from the [TOH DevKit](https://github.com/lorenz-graf/toh-devkit) (`model/enclosed-wide-bump/`).
 
 ## Firmware (`firmware/ir-fw/`)
 
