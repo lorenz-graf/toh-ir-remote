@@ -2,8 +2,8 @@
 
 Universal IR remote for the Jolla Phone 2026: an IR transmitter and receiver on a TOH ("The Other Half") back cover, and the **IR Remote** app with remotes from a public database, universal remotes and learning from an original remote.
 
-> [!WARNING]
-> **Working prototype.** Built into its own 3D-printed cover (see Case); the case is still being iterated. Tested with one unit: it turned on a Grundig TV and a NexiGo Aurora Pro projector, and recording a button from a remote worked, also inside the cover. With the transistor-driven LED a TV reacted from about 10 m (measured on the breadboard build). Use at your own risk.
+> [!NOTE]
+> **Working.** Built into its own 3D-printed cover (see Case). The electronics and the app are done; only the case still gets small improvements. Tested with one unit: it turns on a Grundig TV and a NexiGo Aurora Pro projector, and recording a button from a remote works through the cover. With the transistor-driven LED a TV reacts from about 10 m. Use at your own risk.
 
 ## What it does
 
