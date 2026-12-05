@@ -3,7 +3,7 @@
 Universal IR remote for the Jolla Phone 2026: an IR transmitter and receiver on a TOH ("The Other Half") back cover, and the **IR Remote** app with remotes from a public database, universal remotes and learning from an original remote.
 
 > [!WARNING]
-> **Working prototype.** It runs on the [TOH DevKit](https://github.com/lorenz-graf/toh-devkit) breadboard cover, not on a cover of its own yet. Tested with one unit: it turned on a Grundig TV and a NexiGo Aurora Pro projector, and recording a button from a remote worked. With the transistor-driven LED a TV reacted from about 10 m. Use at your own risk.
+> **Working prototype.** Built into its own 3D-printed cover (see Case); the case is still being iterated. Tested with one unit: it turned on a Grundig TV and a NexiGo Aurora Pro projector, and recording a button from a remote worked, also inside the cover. With the transistor-driven LED a TV reacted from about 10 m (measured on the breadboard build). Use at your own risk.
 
 ## What it does
 
@@ -15,7 +15,7 @@ Universal IR remote for the Jolla Phone 2026: an IR transmitter and receiver on 
 
 ## Hardware
 
-On the TOH DevKit's breadboard, with its RP2040-Zero (pin numbers as printed on the Zero):
+For the cover build see Case. On the TOH DevKit's breadboard, with its RP2040-Zero (pin numbers as printed on the Zero):
 
 | Module | Pin | Zero |
 |---|---|---|
@@ -31,7 +31,7 @@ On the TOH DevKit's breadboard, with its RP2040-Zero (pin numbers as printed on 
 - The DevKit firmware uses pin 14 for an LED (and holds it low), so remove that LED; the IR firmware doesn't use it
 - The transmitter module drives its LED straight from the pin (no transistor): only ~0.5–2 m. With the IR LED switched by an S8050 from 5 V (22 Ω, ~140 mA pulses; diagram `renders/ir-driver-wiring.png`) a TV reacted from about 10 m
 
-## Case (`model/`, not printed yet)
+## Case (`model/`)
 
 Three printed parts, all in `model/` (STEP files in `model/step/`):
 
@@ -39,7 +39,7 @@ Three printed parts, all in `model/` (STEP files in `model/step/`):
 - **`ir-bump.stl`** ([render](renders/ir-bump.png)): a wide camera bump, 4.6 mm above the cover, with a compartment on the phone side (40.6 × 32.7 mm, 4.2 mm high above the lid) for the RP2040-Zero (24 × 18 × 3 mm). The 5 mm IR LED (on the phone's back, through the lid) and the receiver (lying flat on the lid) stick out 2.5 mm towards the phone's top edge. The roof is flat, so the phone lying on its back rests on the cover's bottom edge and the roof's lower edge and shouldn't rock. The camera windows widen towards the outside at 65°, so they shouldn't cut off more of the view than the standard bump; the flash opening is one cone at the standard bump's angle. Print roof down; the widened window edges overhang steeply and may print a bit rough
 - **`ir-lid.stl`:** snaps in to close the compartment, with a cutout for the LED (print flat)
 
-Full circuit for the compact build inside the bump (no breakout board): [renders/ir-full-wiring.png](renders/ir-full-wiring.png) (`scripts/full_wiring.py`). Where the 10 kΩ ID resistor, the INT–GND bridge and the 4 wires go on the contact board: [renders/contact-wiring.png](renders/contact-wiring.png) (`scripts/contact_wiring.py`).
+Full circuit for the compact build inside the bump (no breakout board, no capacitor needed; tested in the cover): [renders/ir-full-wiring.png](renders/ir-full-wiring.png) (`scripts/full_wiring.py`). Where the 10 kΩ ID resistor, the INT–GND bridge and the 4 wires go on the contact board: [renders/contact-wiring.png](renders/contact-wiring.png) (`scripts/contact_wiring.py`).
 
 `scripts/make_ir_bump.py` builds all three on top of the generic wide-bump parts from the [TOH DevKit](https://github.com/lorenz-graf/toh-devkit) (`model/enclosed-wide-bump/`).
 

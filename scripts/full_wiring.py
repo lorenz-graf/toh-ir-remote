@@ -1,6 +1,6 @@
 # Full circuit of the IR cover (compact build inside the bump): contact board -> 4 wires through the cable channel ->
-# RP2040-Zero, IR LED driver (S8050 from 5 V) and IR receiver. Same circuit as the tested DevKit breadboard build
-# (CHIP mode, firmware 0.6), without the breakout board.
+# RP2040-Zero, IR LED driver (S8050 from 5 V) and IR receiver. Tested in the cover (CHIP mode, firmware 0.6); no
+# capacitor across 5V/GND needed (user, 2026-12-05: works without the breadboard build's 100 uF).
 # Usage (repo root): python3 scripts/full_wiring.py renders/ir-full-wiring.png
 import sys
 from PIL import Image, ImageDraw, ImageFont
@@ -36,7 +36,7 @@ def pin(x, y, name, side, col=BLUE):          # labelled pin on a box edge
     d.text((x + (16 if side == "l" else -16), y), name, fill=col, font=b30, anchor="lm" if side == "l" else "rm")
 
 d.text((40, 20), "IR cover: full circuit (compact build in the bump)", fill=INK, font=b44)
-d.text((40, 82), "Same circuit as the tested DevKit build (CHIP mode, firmware 0.6), without the breakout board. "
+d.text((40, 82), "Tested in the cover (CHIP mode, firmware 0.6). "
                  "Zero pin numbers = the labels printed on the Zero.", fill=GREY, font=f26)
 
 # --- contact board ---
@@ -82,10 +82,10 @@ line((DX + 24, T["5V"] - 30), (DX + 24, T["5V"] + 30), w=7)
 line((760, T["5V"]), (DX - 30, T["5V"]), col=RED); line((DX + 24, T["5V"]), (Z[0], T["5V"]), col=RED)
 d.text((935, T["5V"] - 70), "D1  SS14 / 1N5817", fill=INK, font=b26, anchor="rb")
 d.text((935, T["5V"] - 40), "band → Zero", fill=GREY, font=f22, anchor="rb")
-dot(960, T["5V"], RED); line((960, T["5V"]), (960, Y5), (2160, Y5), col=RED, w=8)
+dot(960, T["5V"], RED); line((960, T["5V"]), (960, Y5), (1880, Y5), col=RED, w=8)
 d.text((1000, Y5 - 14), "5V (after D1)", fill=RED, font=b30, anchor="lb")
 # GND
-line((CB[2], T["GND"]), (Z[0], T["GND"])); dot(1000, T["GND"]); line((1000, T["GND"]), (1000, YG), (2160, YG), w=8)
+line((CB[2], T["GND"]), (Z[0], T["GND"])); dot(1000, T["GND"]); line((1000, T["GND"]), (1000, YG), (1880, YG), w=8)
 d.text((1040, YG + 14), "GND", fill=INK, font=b30, anchor="lt")
 # SDA -> 26 and 28, SCL -> 15 and 29 (CHIP mode: the second I2C block answers 0x50)
 line((CB[2], T["SDA"]), (Z[0], T["SDA"]), col=ORANGE); dot(1030, T["SDA"], ORANGE); line((1030, T["SDA"]), (1030, ZL["28"]), (Z[0], ZL["28"]), col=ORANGE)
@@ -105,7 +105,7 @@ d.text((R[0] - 40, R[3] + 90), "VCC from pin 27 (3.3 V), never 5V", fill=RED, fo
 # --- LED driver ---
 X = 1880
 TX, TY = X - 25, 870                                # transistor: base left, C up, E down
-dot(X, Y5, RED); res_v(X, Y5, 360, "22 Ω")
+res_v(X, Y5, 360, "22 Ω")
 d.polygon([(X - 42, 380), (X + 42, 380), (X, 450)], outline=INK, fill="white", width=LW)
 line((X, 360), (X, 380)); line((X - 42, 452), (X + 42, 452)); line((X, 452), (X, TY - 55))
 d.text((X - 60, 392), "+", fill=INK, font=b30, anchor="rm"); d.text((X - 60, 462), "−", fill=INK, font=b30, anchor="rm")
@@ -116,24 +116,17 @@ d.text((X + 110, 400), "IR LED", fill=INK, font=b30, anchor="lm")
 d.ellipse([TX - 65, TY - 65, TX + 65, TY + 65], outline=INK, width=3)
 line((TX - 25, TY - 38), (TX - 25, TY + 38), w=7)
 line((TX - 25, TY - 14), (X, TY - 55))
-line((TX - 25, TY + 14), (X, TY + 55)); line((X, TY + 55), (X, YG)); dot(X, YG)
+line((TX - 25, TY + 14), (X, TY + 55)); line((X, TY + 55), (X, YG))
 d.polygon([(X, TY + 55), (X - 24, TY + 45), (X - 10, TY + 31)], fill=INK)
 d.text((X + 20, TY - 60), "C", fill=BLUE, font=b30, anchor="lm"); d.text((X + 20, TY + 62), "E", fill=BLUE, font=b30, anchor="lm")
 d.text((TX - 40, TY - 52), "B", fill=BLUE, font=b30, anchor="rm")
 d.text((X + 70, TY), "S8050", fill=INK, font=b30, anchor="lm")
 res_h(Z[2], 1680, ZR["7"], "470 Ω"); line((1680, ZR["7"]), (TX - 25, ZR["7"]))
-# 100 uF across 5V/GND, next to the LED
-CX = 2120
-dot(CX, Y5, RED); line((CX, Y5), (CX, 560)); line((CX - 40, 560), (CX + 40, 560))
-d.rectangle([CX - 40, 580, CX + 40, 594], fill=INK); line((CX, 594), (CX, YG)); dot(CX, YG)
-d.text((CX + 50, 545), "+", fill=INK, font=b30, anchor="lm")
-d.text((CX - 50, 640), "100 µF", fill=INK, font=b30, anchor="rm")
-d.text((CX - 50, 676), "close to the LED", fill=GREY, font=f22, anchor="rm")
 
 # --- notes ---
 NY = 1250
 d.text((40, NY), "Parts", fill=INK, font=b30)
-d.text((40, NY + 44), "D1 SS14 or 1N5817 Schottky · 22 Ω · 470 Ω · 10 kΩ 1 % · S8050 NPN · 100 µF · 5 mm IR LED · 38 kHz IR receiver",
+d.text((40, NY + 44), "D1 SS14 or 1N5817 Schottky · 22 Ω · 470 Ω · 10 kΩ 1 % · S8050 NPN · 5 mm IR LED · 38 kHz IR receiver",
        fill=INK, font=f26)
 d.text((40, NY + 90), "S8050 legs (flat printed side facing you, legs down): E B C.   IR LED: long leg / + pad = anode.   "
                       "Receiver: before desoldering it from its module,", fill=GREY, font=f22)
