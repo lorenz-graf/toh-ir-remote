@@ -12,10 +12,12 @@
 # - Thick roof (user, 2026-12-04): the LED needs ROOF_T, 1.4 more than the generic roof; the whole roof is raised to
 #   it (no small cap on a ridge-propped roof), so the roof stays flat: the phone on its back rests on the cover's bottom
 #   edge and the roof's lower edge (can't rock), and the bump prints roof down in one piece without supports.
-# - Camera windows and flash opening plenty wide (user): in the added layer they open out at WIN_FLARE from the generic
-#   openings' edges, so every ray up to WIN_FLARE off straight out that passes the generic bump also passes this one
-#   (a phone ultra-wide sees up to ~60 deg off axis; no official figure for this phone). Printed roof down these flares
-#   are steep overhangs (1.4 high).
+# - Camera windows plenty wide (user): in the added layer they open out at WIN_FLARE from the generic windows' edges,
+#   so every ray up to WIN_FLARE off straight out that passes the generic bump also passes this one (a phone ultra-wide
+#   sees up to ~60 deg off axis; no official figure for this phone). Printed roof down these flares are steep overhangs
+#   (1.4 high).
+# - Flash opening: one angle all the way (user, 2026-12-05: two angles took flat space inside): the generic flash cone
+#   (CONE) continued through the added layer, and the boss around it follows that one cone.
 # - Compartment raised with the roof (user, 2026-12-04: the RP2040-Zero needs 24 x 18 x 3): ceiling CEIL, 0.8 under the
 #   new roof, so 4.2 high above the lid instead of 2.8; around the flash a boss keeps at least FLASH_WALL to its opening.
 # Run from this folder: freecadcmd -c "exec(open('make_ir_bump.py').read())"
@@ -84,7 +86,7 @@ assert len(wins) == 2 and all(any(abs(w.BoundBox.Center.x + 37 - u) < 0.01 and a
 flash_r = FLASH_R + (BUMP_IN + 0.1 - ROOF) * math.tan(CONE)   # the generic flash cone's radius at the roof
 H = ROOF - ROOF_T + 0.1
 flare = lambda u, v, r: Part.makeCone(r, r + H * math.tan(WIN_FLARE), H, P(u, v, ROOF), App.Vector(0, 0, -1))
-openings = [flare(u, v, r) for u, v, r in WINS] + [flare(FLASH_U, FLASH_V, flash_r)]
+openings = [flare(u, v, r) for u, v, r in WINS]
 openings += [Part.makeCylinder(r, SEAM - ROOF + 0.05, P(u, v, ROOF - 0.01)) for u, v, r in WINS]   # straight part in the seam
 cone = Part.makeCone(FLASH_R, FLASH_R + (BUMP_IN - ROOF_T + 0.5) * math.tan(CONE), BUMP_IN - ROOF_T + 0.5, P(FLASH_U, FLASH_V, BUMP_IN + 0.1), App.Vector(0, 0, -1))
 slab = slab.cut(openings).cut(cone)
@@ -93,11 +95,8 @@ led = Part.makeCylinder(LED_R + 0.05, 160 - LED_BACK, P(LED_U, LED_BACK - 0.2, L
 led = led.fuse([box(LED_U - LED_R - 0.05, LED_U + LED_R + 0.05, LED_BACK - 0.2, 160, LED_Z, BUMP_IN + 0.1),
                 box(LED_U - RIM_R - 0.1, LED_U + RIM_R + 0.1, LED_BACK - 0.2, LED_BACK + RIM_T + 0.2, ROOF_T + RIM_ROOF, BUMP_IN + 0.1)])
 b = gen.fuse(slab).cut([led, rec_profile(0.2, REC_V[0] - 0.2, 160, BUMP_IN + 0.1), cone]).removeSplitter()   # receiver bay: open to the phone side, out the front
-# compartment up to CEIL; a boss around the flash: the generic pillar (r + 1.0) and, above the generic roof, the flare
-# shifted towards the phone so its 65 deg wall keeps FLASH_WALL (vertical shift = wall / sin 65)
-shift = FLASH_WALL / math.sin(WIN_FLARE) + 0.05
-boss = Part.makeCone(flash_r, flash_r + 5 * math.tan(WIN_FLARE), 5, P(FLASH_U, FLASH_V, ROOF + shift), App.Vector(0, 0, -1))
-boss = boss.fuse(Part.makeCone(FLASH_R + 1.0, FLASH_R + 1.0 + 6 * math.tan(CONE), 6, P(FLASH_U, FLASH_V, BUMP_IN + 0.1), App.Vector(0, 0, -1)))
+# compartment up to CEIL; a boss around the flash: the generic pillar (cone r + 1.0, same angle) up to the ceiling
+boss = Part.makeCone(FLASH_R + 1.0, FLASH_R + 1.0 + 6 * math.tan(CONE), 6, P(FLASH_U, FLASH_V, BUMP_IN + 0.1), App.Vector(0, 0, -1))
 space = box(CAV[0], CAV[1], CAV[2], CAV[3], CEIL, ROOF + 0.8 + 0.1, r=CAV_R).cut(boss)
 b = b.cut(space).cut(cone).removeSplitter()
 assert b.isValid() and len(b.Solids) == 1, (b.isValid(), len(b.Solids))
@@ -105,30 +104,30 @@ assert b.isValid() and len(b.Solids) == 1, (b.isValid(), len(b.Solids))
 lid = lid.cut(box(LED_U - RIM_R - 0.2, LED_U + RIM_R + 0.2, LED_BACK - 0.35, 160, BUMP_IN - 2, BUMP_IN + 1)).removeSplitter()
 assert lid.isValid() and len(lid.Solids) == 1, (lid.isValid(), len(lid.Solids))
 
-# checks: rays from the generic openings up to just under WIN_FLARE off straight out hit nothing of the added layer
+# checks: rays from the generic windows up to just under WIN_FLARE (flash: CONE) off straight out hit nothing of the added layer
 def flat(s, z):
     """Area of the shape's planar faces lying in the plane z (what touches the bed)."""
     return sum(f.Area for f in s.Faces if f.Surface.__class__.__name__ == "Plane" and abs(f.BoundBox.ZMin - z) < 1e-6 and abs(f.BoundBox.ZMax - z) < 1e-6)
 hits, n = 0, 0
 layer = b.common(box(-10, 90, 100, 170, ROOF_T - 0.1, ROOF))   # only the added layer can block more than the generic bump
-for w in [Part.Wire(Part.makeCircle(r, P(u, v, ROOF))) for u, v, r in WINS] + [Part.Wire(Part.makeCircle(flash_r - 0.01, P(FLASH_U, FLASH_V, ROOF)))]:
+for w, ts in [(Part.Wire(Part.makeCircle(r, P(u, v, ROOF))), (30, 64)) for u, v, r in WINS] + [(Part.Wire(Part.makeCircle(flash_r - 0.01, P(FLASH_U, FLASH_V, ROOF))), (10, 24))]:
     for e in w.Edges:
         for k in range(24):
             p = e.valueAt(e.FirstParameter + (e.LastParameter - e.FirstParameter) * k / 24); p.z = ROOF
             c = w.BoundBox.Center; c.z = ROOF; p = p + (c - p).normalize() * 0.02      # just inside the opening
             for a in range(12):
-                for t in (30, 64):
+                for t in ts:
                     d = App.Vector(math.cos(a * math.pi / 6) * math.sin(math.radians(t)), math.sin(a * math.pi / 6) * math.sin(math.radians(t)), -math.cos(math.radians(t)))
                     ray = Part.makeLine(p + d * 0.001, p + d * ((ROOF - ROOF_T + 0.05) / math.cos(math.radians(t))))
                     n += 1; hits += ray.common(layer).Length > 1e-3
-print("CHECK rays (30/64 deg, all directions) from the generic camera windows / flash edges blocked by the added layer: %d of %d" % (hits, n))
+print("CHECK rays (windows 30/64 deg, flash 10/24 deg, all directions) from the generic opening edges blocked by the added layer: %d of %d" % (hits, n))
 s_t = slope(b.fuse(cover))
 z_led = min(p.z - (FACE + s_t * (p.y + 78.8 - BOTTOM_V)) for p in led_solid(LED_BACK).fuse(rec_profile(0, REC_V[0], REC_FRONT, REC_Z0)).tessellate(0.02)[0])
 touch = [p for p in b.tessellate(0.02)[0] if p.z - (FACE + s_t * (p.y + 78.8 - BOTTOM_V)) < 0.01 and p.y + 78.8 > 100]
 print("CHECK roof %.2f above the cover's face; resting plane %.2f deg, touches the roof at u %.1f-%.1f, v %.1f-%.1f; LED/receiver clear the table by %.2f" % (
     FACE - ROOF_T, math.degrees(math.atan(-s_t)), min(p.x for p in touch) + 37, max(p.x for p in touch) + 37,
     min(p.y for p in touch) + 78.8, max(p.y for p in touch) + 78.8, z_led))
-hole = cone.fuse(flare(FLASH_U, FLASH_V, flash_r)).common(box(30, 60, 120, 150, ROOF_T, BUMP_IN))
+hole = cone.common(box(30, 60, 120, 150, ROOF_T, BUMP_IN))
 print("CHECK compartment %.1f high above the lid (ceiling %.2f, roof over it %.2f); flash opening to the compartment %.2f (want >= %.1f)" % (
     LID_TOP - CEIL, CEIL, CEIL - ROOF_T, hole.distToShape(box(CAV[0], CAV[1], CAV[2], CAV[3], CEIL, LID_TOP, r=CAV_R).cut(b).cut(boss))[0], FLASH_WALL))
 print("CHECK bump Z %.3f..%.3f, flat on the bed %.1f mm2; overlap bump/cover %.3f, bump/lid %.3f mm3" % (
